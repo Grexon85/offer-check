@@ -554,6 +554,13 @@ window.addEventListener("appinstalled",()=>{ib.hidden=true});
 <script>
 /* Anonymous usage counts (event name only: no cookies, IDs or figures) and installable-app support. */
 window.ocTrack=function(n){try{if(navigator.sendBeacon)navigator.sendBeacon("/api/e",n);else fetch("/api/e",{method:"POST",body:n,keepalive:true})}catch(e){}};
+ocTrack("visit");
+/* Counted once a visit, when a real result is on screen and the visitor has changed a figure this visit.
+   Saved figures, share links, notes and "Clear all" don't count on their own. */
+(function(){var on=false,edited=false,done=false,v=document.getElementById("verdict"),tag=document.getElementById("sampleTag");
+  function check(){if(on&&edited&&!done&&tag.hidden&&last.cb&&last.ob){done=true;ocTrack("result_seen")}}
+  if("IntersectionObserver" in window)new IntersectionObserver(function(es){on=es[0].isIntersecting;check()}).observe(v);
+  document.addEventListener("input",function(e){if(ids.includes(e.target.id))edited=true;setTimeout(check,0)})})();
 if("serviceWorker" in navigator)window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})});
 window.addEventListener("appinstalled",function(){ocTrack("installed")});
 if((matchMedia("(display-mode: standalone)").matches||navigator.standalone)&&new URLSearchParams(location.search).get("source")==="app")ocTrack("app_launch");
