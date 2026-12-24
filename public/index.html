@@ -102,6 +102,7 @@ td{font-family:var(--mono)}
 .monthly{margin:0;font-size:13px;color:var(--muted)}
 .monthly b{display:block;font-family:var(--display);font-size:17px;color:var(--ink);font-weight:700}
 #linkBanner{margin-top:12px}
+#leftNote p{margin:0 0 8px}#leftNote button{margin:0 6px 6px 0}
 /* iPhones zoom the page when a box with text under 16px is tapped. */
 @media (max-width:900px){input,select,textarea,.q textarea{font-size:16px}}
 details.more{border-top:1px solid var(--line);padding-top:12px}
@@ -246,6 +247,7 @@ details.more .cols{margin-top:12px}
   <div class="panel">
     <div class="seg" role="group" aria-label="Compare values"><button type="button" id="vNet" aria-pressed="true">After tax</button><button type="button" id="vGross" aria-pressed="false">Before tax</button></div>
     <div class="verdict" id="verdict"></div>
+    <div class="alert" id="leftNote" hidden><p id="leftText"></p><button type="button" id="leftKeep">They're right for me</button><button type="button" id="leftBlank">Blank them</button></div>
     <p class="monthly" id="monthly"></p>
     <div class="scale" id="scale" aria-hidden="true"></div>
     <div class="kv" id="totals"></div>
@@ -320,7 +322,7 @@ let st;
 try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!st)st=structuredClone(SAMPLE);
 for(const k in DEF)if(st[k]==null)st[k]=DEF[k];
-st.qa=st.qa||{};st.qn=st.qn||{};st.tReg=st.tReg||"ruk";st.view=st.view||"net";
+st.qa=st.qa||{};st.qn=st.qn||{};st.own=st.own||{};st.tReg=st.tReg||"ruk";st.view=st.view||"net";
 
 /* Opened from a share link (#s=...): show those figures, keep the visitor's own saved figures aside to restore. */
 const BACKUP=KEY+"-before-link";
@@ -331,7 +333,7 @@ let linkMsg="";
   history.replaceState(null,"",location.pathname+location.search);
   if(got){
     let had=false;try{const prev=localStorage.getItem(KEY);if(prev){localStorage.setItem(BACKUP,prev);had=true}}catch(e){}
-    const fresh={qa:{},qn:{},view:"net",cRel:"1",oRel:"1",tCon:10,tStr:20,tReg:"ruk"};
+    const fresh={qa:{},qn:{},own:{},view:"net",cRel:"1",oRel:"1",tCon:10,tStr:20,tReg:"ruk"};
     ids.forEach(i=>{if(!(i in fresh))fresh[i]=i in DEF?DEF[i]:""});
     st=Object.assign(fresh,got);
     linkMsg=had?"You opened a shared comparison. Your own figures are kept aside.":"You opened a shared comparison.";
@@ -357,13 +359,19 @@ QUESTIONS.forEach(([g,list])=>{
   });
 });
 
-ids.forEach(i=>{const el=document.getElementById(i);el.value=st[i]??"";el.addEventListener("input",()=>{st[i]=el.value;save();calc()})});
+ids.forEach(i=>{const el=document.getElementById(i);el.value=st[i]??"";el.addEventListener("input",()=>{st[i]=el.value;st.own[i]=true;save();calc()})});
 
 /* Open the pension panel when it holds the user's own answers (not the sample's). */
 const isSample=()=>JSON.stringify(ids.map(i=>String(st[i])))===JSON.stringify(ids.map(i=>String(SAMPLE[i])));
 document.getElementById("morePen").open=!isSample()&&["cEe","oEe","cMatch","oMatch","cBasis","oBasis","cSac","oSac","cPass","oPass"].some(i=>String(st[i])!==String(DEF[i])&&st[i]!==0&&st[i]!=="0");
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}markSample()}
 function markSample(){document.getElementById("sampleTag").hidden=!isSample()}
+/* Sample figures still in the sums after the visitor starts using their own. A box counts as theirs once they type in it or confirm it. */
+const LEFT={Current:{cBase:"base salary",cPen:"employer pension",cBon:"bonus",cHol:"holiday",cCom:"commute cost",cHrs:"commute hours",cEe:"your pension %",cSac:"salary sacrifice"},
+  Offer:{oBase:"base salary",oPen:"employer pension",oBon:"bonus",oRel:"bonus you can count on",oMed:"medical",oHol:"holiday",oCom:"commute cost",oHrs:"commute hours",oEe:"your pension %",oMatch:"employer match"}};
+const leftIn=side=>Object.keys(LEFT[side]).filter(i=>!st.own[i]&&String(st[i])===String(SAMPLE[i]));
+const leftovers=()=>isSample()?[]:Object.keys(LEFT).flatMap(leftIn);
+const leftList=()=>Object.keys(LEFT).filter(s=>leftIn(s).length).map(s=>`${s}: ${leftIn(s).map(i=>LEFT[s][i]).join(", ")}.`).join(" ");
 const n=i=>parseFloat(st[i])||0;
 const gbp=v=>"£"+Math.round(v).toLocaleString("en-GB");
 
@@ -406,8 +414,11 @@ function calc(){
   else if(off<con){v=["Break-even",`Only ${pct.toFixed(1)}% better${net?" after tax":""}. Move only for a clear career step.`];cls="v-warn"}
   else if(off<str){v=["Consider",`${pct.toFixed(1)}% better than today${net?" after tax":""}.`];cls="v-good"}
   else {v=["Strong yes",`${pct.toFixed(1)}% better than today${net?" after tax":""}.`];cls="v-good"}
-  const ve=document.getElementById("verdict");ve.className="verdict "+cls;
-  ve.innerHTML=`<span class="big"></span><span></span>`;ve.children[0].textContent=v[0];ve.children[1].textContent=v[1];
+  const left=cb&&ob?leftovers():[];
+  document.getElementById("leftNote").hidden=!left.length;
+  document.getElementById("leftText").textContent=left.length?`These still match our sample figures, so this isn't your real result yet. ${leftList()}`:"";
+  const ve=document.getElementById("verdict");ve.className="verdict "+(left.length?"v-warn":cls);
+  ve.innerHTML=`<span class="big"></span><span></span>`;ve.children[0].textContent=(left.length?"So far: ":"")+v[0];ve.children[1].textContent=v[1];
 
   /* Never show a bare verdict that still rests on sample figures. */
   const leftNote=document.getElementById("leftNote"),allSample=!document.getElementById("sampleTag").hidden;
@@ -487,7 +498,7 @@ function calc(){
   tb.innerHTML=need.map(([l,t,b])=>`<tr><td>${l}</td><td>${gbp(t)}</td><td>${isFinite(b)?gbp(b):"—"}</td></tr>`).join("");
   const erTxt=+O.erPct.toFixed(2);
   document.getElementById("needNote").textContent=`At the offer's ${erTxt}% employer pension and ${n("oBon")}% bonus (counting ${st.oRel==="1"?"all":st.oRel==="0.5"?"half":"none"} of it)${net?", after tax":""}. Change those in step 1 to test other answers.`;
-  last={cur,off,con,str,diff,pct,verdict:v[0],ob,cb,hrsSaved,need,net,reg:reg(),mC,mO,mD,hC,hO,tv,yr1};
+  last={left:left.length?leftList():"",cur,off,con,str,diff,pct,verdict:v[0],ob,cb,hrsSaved,need,net,reg:reg(),mC,mO,mD,hC,hO,tv,yr1};
   if(!sentCompare&&cb&&ob&&document.getElementById("sampleTag").hidden){sentCompare=true;window.ocTrack&&ocTrack("compare")}
 }
 document.getElementById("vNet").addEventListener("click",()=>{st.view="net";save();calc()});
@@ -497,18 +508,28 @@ document.getElementById("clearBtn").addEventListener("click",()=>{
   /* Keep personal circumstances (tax region, loans, children); reset everything about the two packages. */
   const keep=["tReg","tLoan","tPg","tKids","tCare","tTime"];
   ids.forEach(i=>{if(keep.includes(i))return;st[i]=(i==="cRel"||i==="oRel")?"1":i==="tCon"?10:i==="tStr"?20:i in DEF?DEF[i]:""});
-  st.qa={};st.qn={};
+  st.qa={};st.qn={};st.own={};
   ids.forEach(i=>document.getElementById(i).value=st[i]);
   document.querySelectorAll(".q input").forEach(c=>c.checked=false);
   document.querySelectorAll(".q textarea").forEach(t=>t.value="");
   save();calc();
 });
 
+/* Leftover sample figures: confirm them as the visitor's own, or blank them. */
+function settleLeft(blank){
+  leftovers().forEach(i=>{st.own[i]=true;if(blank){st[i]=i==="oRel"?"1":i in DEF?DEF[i]:"";document.getElementById(i).value=st[i]}});
+  save();calc();
+  const ve=document.getElementById("verdict");ve.tabIndex=-1;ve.focus({preventScroll:true});
+}
+document.getElementById("leftKeep").addEventListener("click",()=>settleLeft(false));
+document.getElementById("leftBlank").addEventListener("click",()=>settleLeft(true));
+
 document.getElementById("copyBtn").addEventListener("click",()=>{
   window.ocTrack&&ocTrack("copy");
   const L=last,lab=L.net?"value after tax":"total value (before tax)";
   const loan=st.tLoan!=="none"||st.tPg==="yes"?", NI and student loan":" and NI";
   let t=`Offer check\nBasis: ${L.net?"after "+R.year+" income tax ("+R.TAX[L.reg].label+")"+loan:"before tax"}. Illustrative estimate, not financial advice.\nVerdict: ${L.verdict}\nToday's ${lab}: ${gbp(L.cur)}\nOffer ${lab}: ${L.ob?gbp(L.off):"not yet known"}\n`;
+  if(L.left)t+=`Note: these still match the sample figures, so this isn't a real result yet. ${L.left}\n`;
   if(L.ob)t+=`Difference: ${L.diff>=0?"+":"-"}${gbp(Math.abs(L.diff))} (${L.pct.toFixed(1)}%)\n`;
   if(L.cb)t+=`Monthly take-home (regular pay, before bonus): ${gbp(L.mC)} today${L.ob?`, ${gbp(L.mO)} with the offer (${L.mD>=0?"+":"-"}${gbp(Math.abs(L.mD))})`:""}\n`;
   if(isFinite(L.hC))t+=`Hourly rate, all in (after tax, incl. commute time): ${gbp2(L.hC)} today${isFinite(L.hO)?`, ${gbp2(L.hO)} with the offer`:""}\n`;
