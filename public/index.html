@@ -106,6 +106,10 @@ details.more{border-top:1px solid var(--line);padding-top:12px}
 details.more summary{cursor:pointer;font-weight:600;color:var(--accent);list-style-position:inside}
 details.more summary small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-left:1.2em}
 details.more .cols{margin-top:12px}
+#resultBar,.result-live{display:none}
+@media (max-width:900px){.result-live{display:block}#resultBar:not([hidden]){display:flex;position:fixed;z-index:5;left:0;right:0;bottom:0;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--accent-strong);color:var(--surface);font-weight:600;text-decoration:none}
+  #resultBar b{font-size:17px}#resultBar u{font-size:14px;white-space:nowrap}
+  body{padding-bottom:88px}html{scroll-padding-bottom:88px}}
 </style>
 
 <link rel="manifest" href="/manifest.webmanifest">
@@ -265,6 +269,7 @@ details.more .cols{margin-top:12px}
   </div>
 </aside>
 </div>
+<div class="result-live" role="region" aria-label="Live result"><a id="resultBar" href="#verdict"><b id="resultBarText"></b><u>See result</u></a></div>
 <footer class="site-footer">
   <div class="row">
     <span class="copy">&copy; 2026 Offer Check. All rights reserved.</span>
@@ -401,6 +406,10 @@ function calc(){
   const ve=document.getElementById("verdict");ve.className="verdict "+cls;
   ve.innerHTML=`<span class="big"></span><span></span>`;ve.children[0].textContent=v[0];ve.children[1].textContent=v[1];
 
+  /* Never show a bare verdict that still rests on sample figures. */
+  const leftNote=document.getElementById("leftNote"),allSample=!document.getElementById("sampleTag").hidden;
+  document.getElementById("resultBarText").textContent=leftNote&&!leftNote.hidden?"Sample figures still counted":(allSample?"Sample: ":"")+(cb&&ob?`${v[0]}, ${pct>=0?"+":"−"}${Math.abs(pct).toFixed(1)}%`:v[0]);
+
   /* Monthly take-home: the number people feel. */
   const mC=monthly("c",cb),mO=monthly("o",ob),mD=mO-mC;
   const mEl=document.getElementById("monthly");
@@ -531,6 +540,8 @@ if(linkMsg){
   if(!linkMsg.startsWith("That"))save();
 }
 markSample();calc();
+/* Phones: keep the result one tap away until the result panel is on screen. */
+if("IntersectionObserver" in window)new IntersectionObserver(es=>{document.getElementById("resultBar").hidden=es[0].isIntersecting}).observe(document.getElementById("verdict"));
 /* Install button: shown only where the browser supports installing (Chrome, Edge, Android). */
 let installEvt=null;const ib=document.getElementById("installBtn");
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;ib.hidden=false});
