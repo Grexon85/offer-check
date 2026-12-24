@@ -102,6 +102,8 @@ td{font-family:var(--mono)}
 .monthly{margin:0;font-size:13px;color:var(--muted)}
 .monthly b{display:block;font-family:var(--display);font-size:17px;color:var(--ink);font-weight:700}
 #linkBanner{margin-top:12px}
+/* iPhones zoom the page when a box with text under 16px is tapped. */
+@media (max-width:900px){input,select,textarea,.q textarea{font-size:16px}}
 details.more{border-top:1px solid var(--line);padding-top:12px}
 details.more summary{cursor:pointer;font-weight:600;color:var(--accent);list-style-position:inside}
 details.more summary small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-left:1.2em}
@@ -337,6 +339,7 @@ let linkMsg="";
   } else linkMsg="That share link couldn't be read, so your own figures are shown.";
  }}
 
+document.querySelectorAll("input[type=number]").forEach(e=>e.inputMode="decimal");
 const qs=document.getElementById("qs");
 let qi=0;
 QUESTIONS.forEach(([g,list])=>{
