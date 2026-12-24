@@ -2,8 +2,10 @@
 // Counts only event names per day. No cookies, no IDs, no IP addresses, no figures.
 import { DurableObject } from "cloudflare:workers";
 
-const EVENTS = new Set(["compare", "copy", "installed", "app_launch", "video_play", "link_copy", "link_open"]);
+const EVENTS = new Set(["visit", "result_seen", "compare", "copy", "installed", "app_launch", "video_play", "link_copy", "link_open"]);
 const LABELS = {
+  visit: "Visits to the tool",
+  result_seen: "Saw a result with their own figures",
   compare: "Comparisons started",
   copy: "Summaries copied",
   installed: "App installs (Android / desktop)",
